@@ -181,6 +181,7 @@ tbody tr:last-child td{border-bottom:none}
 /* ─── Footer ─── */
 .footer{text-align:center;padding:24px;color:var(--text-muted);font-size:12px;margin-top:8px}
 .footer a{color:var(--primary);text-decoration:none}
+
 </style>
 </head>
 <body>
@@ -1262,7 +1263,6 @@ function refreshTable() { if (STATE.live) fetchLive(); renderTable(STATE.data); 
 
 // ─── Init ───
 document.addEventListener('DOMContentLoaded', () => {
-
   initMap();
   startDemo();
 });
