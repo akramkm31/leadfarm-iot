@@ -1,0 +1,8 @@
+node_modules/
+*.db
+*.db-shm
+*.db-wal
+*.csv
+*.pyc
+__pycache__/
+nul

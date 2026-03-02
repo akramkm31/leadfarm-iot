@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeadFarm — Plateforme IoT Agricole</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F1F5F9;--card:#FFFFFF;--border:#E2E8F0;--border-light:#F1F5F9;
+  --shadow:0 1px 3px rgba(0,0,0,0.05),0 1px 2px rgba(0,0,0,0.03);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,0.05),0 2px 4px -2px rgba(0,0,0,0.03);
+  --shadow-lg:0 10px 15px -3px rgba(0,0,0,0.05),0 4px 6px -4px rgba(0,0,0,0.03);
+  --primary:#16A34A;--primary-light:#DCFCE7;--primary-dark:#15803D;
+  --blue:#2563EB;--blue-light:#DBEAFE;
+  --violet:#7C3AED;--violet-light:#EDE9FE;
+  --cyan:#0891B2;--cyan-light:#CFFAFE;
+  --amber:#D97706;--amber-light:#FEF3C7;
+  --red:#DC2626;--red-light:#FEE2E2;
+  --text:#0F172A;--text-secondary:#475569;--text-muted:#94A3B8;--text-light:#CBD5E1;
+  --radius:12px;--radius-sm:8px;--radius-xs:6px;
+}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* ─── Layout ─── */
+.container{max-width:1440px;margin:0 auto;padding:20px 24px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3-2{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.grid-2-3{display:grid;grid-template-columns:2fr 3fr;gap:16px}
+.mb-16{margin-bottom:16px}
+.mb-20{margin-bottom:20px}
+
+/* ─── Card ─── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);transition:box-shadow .2s}
+.card:hover{box-shadow:var(--shadow-md)}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px}
+.card-icon{width:32px;height:32px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:16px}
+
+/* ─── Header ─── */
+.header{background:var(--card);border-bottom:1px solid var(--border);padding:14px 24px;position:sticky;top:0;z-index:50;box-shadow:var(--shadow)}
+.header-inner{max-width:1440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#22C55E,#16A34A);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px}
+.logo h1{font-size:20px;font-weight:800;letter-spacing:-.3px}
+.logo h1 span{color:var(--primary)}
+.logo-sub{font-size:11px;color:var(--text-muted);font-weight:500}
+.header-actions{display:flex;align-items:center;gap:10px}
+
+/* ─── Badge ─── */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600}
+.badge-green{background:var(--primary-light);color:var(--primary)}
+.badge-red{background:var(--red-light);color:var(--red)}
+.badge-blue{background:var(--blue-light);color:var(--blue)}
+.badge-amber{background:var(--amber-light);color:var(--amber)}
+.badge-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.badge-green .badge-dot{background:var(--primary)}
+.badge-red .badge-dot{background:var(--red)}
+.badge-blue .badge-dot{background:var(--blue)}
+
+/* ─── Buttons ─── */
+.btn{padding:7px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--bg);border-color:var(--text-light)}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-icon{padding:7px 10px}
+
+/* ─── KPI Cards ─── */
+.kpi{text-align:left}
+.kpi-label{font-size:12px;font-weight:500;color:var(--text-muted);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.kpi-value{font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
+.kpi-unit{font-size:14px;font-weight:500;color:var(--text-muted);margin-left:4px}
+.kpi-delta{font-size:11px;font-weight:600;margin-top:6px;display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px}
+.kpi-delta.up{color:#16A34A;background:#DCFCE7}
+.kpi-delta.down{color:#DC2626;background:#FEE2E2}
+.kpi-bar{height:4px;border-radius:2px;background:var(--border-light);margin-top:12px;overflow:hidden}
+.kpi-bar-fill{height:100%;border-radius:2px;transition:width .6s ease}
+
+/* ─── Gauge SVG ─── */
+.gauge-container{display:flex;flex-direction:column;align-items:center;gap:4px}
+.gauge-label{font-size:12px;color:var(--text-muted);font-weight:500}
+.gauge-value{font-size:22px;font-weight:800;margin-top:-8px}
+.gauge-unit{font-size:11px;color:var(--text-muted)}
+
+/* ─── Table ─── */
+.table-wrap{overflow-x:auto;border-radius:var(--radius-sm);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{background:#F8FAFC}
+th{padding:10px 14px;text-align:left;font-weight:600;color:var(--text-secondary);font-size:11px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;border-bottom:1px solid var(--border-light);color:var(--text-secondary)}
+tbody tr:hover{background:#F8FAFC}
+tbody tr:last-child td{border-bottom:none}
+.td-mono{font-family:'SF Mono','Fira Code',monospace;font-size:12px}
+
+/* ─── Map ─── */
+#map{height:100%;min-height:300px;border-radius:var(--radius-sm);z-index:1}
+.leaflet-control-attribution{font-size:9px!important}
+
+/* ─── Map Layer Buttons ─── */
+.map-layer-btn{border-radius:4px!important;font-size:11px!important;padding:3px 8px!important}
+.map-layer-btn.active{background:var(--primary)!important;color:#fff!important;border-color:var(--primary)!important}
+
+/* ─── Map Floating Stats ─── */
+.map-stat-pill{
+  pointer-events:auto;background:rgba(15,23,42,.85);backdrop-filter:blur(12px);
+  border-radius:20px;padding:6px 14px 6px 8px;display:flex;align-items:center;gap:8px;
+  font-size:12px;font-weight:600;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.3);
+  border:1px solid rgba(255,255,255,.1)
+}
+.map-stat-icon{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px}
+.map-stat-value{font-variant-numeric:tabular-nums}
+
+/* ─── Tractor Marker ─── */
+@keyframes tractorPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}50%{box-shadow:0 0 0 18px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+@keyframes tractorSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.tractor-marker{border-radius:50%}
+.tractor-wrap{width:52px;height:52px;display:flex;align-items:center;justify-content:center;position:relative}
+.tractor-ring{position:absolute;inset:0;border-radius:50%;border:2px dashed rgba(34,197,94,.4);animation:tractorSpin 8s linear infinite}
+.tractor-halo{position:absolute;inset:4px;background:radial-gradient(circle,rgba(34,197,94,.2),rgba(34,197,94,0));border-radius:50%;animation:tractorPulse 2s ease-out infinite}
+.tractor-body{width:28px;height:28px;background:linear-gradient(135deg,#16A34A,#22C55E);border-radius:50%;border:3px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:2;position:relative}
+.tractor-body svg{width:14px;height:14px}
+/* ─── Start Marker ─── */
+.start-marker{width:20px;height:20px;display:flex;align-items:center;justify-content:center}
+.start-pin{width:12px;height:12px;background:#3B82F6;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(59,130,246,.6)}
+
+/* ─── Flow Legend ─── */
+.flow-legend{background:rgba(15,23,42,.85);backdrop-filter:blur(12px);border-radius:10px;padding:10px 12px;box-shadow:0 4px 12px rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:11px}
+.flow-legend-title{font-weight:700;margin-bottom:6px;font-size:11px;letter-spacing:.3px}
+.flow-legend-bar{width:100px;height:8px;border-radius:4px;background:linear-gradient(90deg,#94A3B8,#EF4444,#F59E0B,#22C55E,#22C55E,#F59E0B,#EF4444);margin:4px 0}
+.flow-legend-labels{display:flex;justify-content:space-between;font-size:9px;color:rgba(255,255,255,.6)}
+
+/* ─── Map Toggle ─── */
+.map-toggle{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-muted);cursor:pointer;user-select:none}
+.map-toggle input{accent-color:var(--primary);width:14px;height:14px}
+
+/* ─── Session Panel ─── */
+.session-active{background:linear-gradient(135deg,#F0FDF4,#DCFCE7);border:1px solid #BBF7D0;border-radius:var(--radius);padding:16px}
+.session-timer{font-size:28px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+.session-stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.05)}
+.session-stat:last-child{border-bottom:none}
+
+/* ─── Pulse animation ─── */
+@keyframes pulse{0%{opacity:1}50%{opacity:.5}100%{opacity:1}}
+.pulse{animation:pulse 2s ease-in-out infinite}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .4s ease}
+
+/* ─── Config Modal ─── */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{background:var(--card);border-radius:16px;padding:28px;width:440px;box-shadow:0 25px 50px -12px rgba(0,0,0,.15);border:1px solid var(--border)}
+.modal h3{font-size:18px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+.form-input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:14px;font-family:inherit;color:var(--text);background:var(--bg);transition:border-color .15s}
+.form-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(22,163,74,.1)}
+
+/* ─── Responsive ─── */
+@media(max-width:1200px){.grid-4,.grid-5{grid-template-columns:repeat(2,1fr)}.grid-3-2,.grid-2-3{grid-template-columns:1fr}}
+@media(max-width:768px){.grid-4,.grid-5,.grid-2{grid-template-columns:1fr}.header-inner{flex-wrap:wrap;gap:10px}.container{padding:16px}}
+
+/* ─── Status indicator ─── */
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.status-dot.online{background:#22C55E;box-shadow:0 0 6px rgba(34,197,94,.5)}
+.status-dot.offline{background:#EF4444}
+
+/* ─── Tabs ─── */
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px}
+.tab{padding:8px 16px;font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.tab:hover{color:var(--text-secondary)}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-content{display:none}.tab-content.active{display:block}
+
+/* ─── Footer ─── */
+.footer{text-align:center;padding:24px;color:var(--text-muted);font-size:12px;margin-top:8px}
+.footer a{color:var(--primary);text-decoration:none}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ HEADER ═══════════════ -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div>
+        <h1>Lead<span>Farm</span></h1>
+        <div class="logo-sub">Plateforme IoT — Precision Agriculture</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="badgeGps" class="badge badge-red"><span class="badge-dot"></span> GPS Inactif</span>
+      <span id="badgeFlow" class="badge badge-red"><span class="badge-dot"></span> Arrêté</span>
+      <span id="badgeApi" class="badge badge-blue"><span class="badge-dot"></span> Mode Démo</span>
+      <button id="btnLive" class="btn" onclick="toggleLive()">▶ Go Live</button>
+      <button class="btn btn-icon" onclick="openConfig()" title="Configuration">⚙</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ═══════════════ KPI ROW ═══════════════ -->
+  <div class="grid-5 mb-16 fade-in">
+    <div class="card kpi">
+      <div class="kpi-label"><span style="color:var(--blue)">●</span> Débit Buse 1</div>
+      <div><span class="kpi-value" id="kpiFlow1" style="color:var(--blue)">0.00</span><span class="kpi-unit">L/min</span></div>
+      <span class="kpi-delta up" id="deltaFlow1">—</span>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="barFlow1" style="width:0%;background:var(--blue)"></div></div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label"><span style="color:var(--violet)">●</span> Débit Buse 2</div>
+      <div><span class="kpi-value" id="kpiFlow2" style="color:var(--violet)">0.00</span><span class="kpi-unit">L/min</span></div>
+      <span class="kpi-delta up" id="deltaFlow2">—</span>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="barFlow2" style="width:0%;background:var(--violet)"></div></div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label"><span style="color:var(--cyan)">●</span> Volume Total</div>
+      <div><span class="kpi-value" id="kpiVolTotal" style="color:var(--cyan)">0.00</span><span class="kpi-unit">L</span></div>
+      <span class="kpi-delta" id="deltaVol" style="color:var(--text-muted);background:var(--bg);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">V1+V2</span>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="barVol" style="width:0%;background:var(--cyan)"></div></div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label"><span style="color:var(--amber)">●</span> Litres / Hectare</div>
+      <div><span class="kpi-value" id="kpiLha" style="color:var(--amber)">0.0</span><span class="kpi-unit">L/ha</span></div>
+      <span class="kpi-delta" id="deltaSurface" style="color:var(--text-muted);background:var(--bg);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">— ha</span>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="barLha" style="width:0%;background:var(--amber)"></div></div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label"><span style="color:var(--primary)">●</span> Satellites GPS</div>
+      <div><span class="kpi-value" id="kpiSats" style="color:var(--primary)">0</span><span class="kpi-unit">sats</span></div>
+      <span class="kpi-delta" id="deltaSpeed" style="color:var(--text-muted);background:var(--bg);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">0.0 km/h</span>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="barSats" style="width:0%;background:var(--primary)"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ SATELLITE MAP ═══════════════ -->
+  <div class="mb-16">
+    <div class="card" style="padding:0;overflow:hidden;position:relative">
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="card-title" style="display:flex;align-items:center;gap:6px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            Carte Satellite — Suivi Terrain
+          </span>
+          <div id="mapLayerBtns" style="display:flex;gap:4px">
+            <button class="btn btn-sm map-layer-btn active" data-layer="satellite">🛰 Satellite</button>
+            <button class="btn btn-sm map-layer-btn" data-layer="hybrid">🗺 Hybride</button>
+            <button class="btn btn-sm map-layer-btn" data-layer="osm">📍 Carte</button>
+            <button class="btn btn-sm map-layer-btn" data-layer="topo">⛰ Terrain</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <label class="map-toggle"><input type="checkbox" id="toggleHeat" checked> Couverture</label>
+          <label class="map-toggle"><input type="checkbox" id="togglePath" checked> Trajet</label>
+          <label class="map-toggle"><input type="checkbox" id="toggleField" checked> Parcelle</label>
+          <span class="badge badge-green" id="mapCoords2" style="font-size:11px;font-family:monospace">0.00000, 0.00000</span>
+        </div>
+      </div>
+      <div style="position:relative">
+        <div id="map" style="height:500px"></div>
+        <!-- Floating overlay stats -->
+        <div id="mapOverlay" style="position:absolute;bottom:12px;left:12px;z-index:800;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none">
+          <div class="map-stat-pill">
+            <div class="map-stat-icon" style="background:var(--primary);color:#fff">🚜</div>
+            <span class="map-stat-value" id="mapSpeed">0.0 km/h</span>
+          </div>
+          <div class="map-stat-pill">
+            <div class="map-stat-icon" style="background:var(--cyan);color:#fff">💧</div>
+            <span class="map-stat-value" id="mapFlow">0.0 L/min</span>
+          </div>
+          <div class="map-stat-pill">
+            <div class="map-stat-icon" style="background:var(--amber);color:#fff">📐</div>
+            <span class="map-stat-value" id="mapCoverage">— couvert</span>
+          </div>
+          <div class="map-stat-pill">
+            <div class="map-stat-icon" style="background:var(--violet);color:#fff">🎯</div>
+            <span class="map-stat-value" id="mapLha">0 L/ha</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ GAUGES + GPS INFO + SESSION ═══════════════ -->
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px" class="mb-16">
+    <!-- Gauges -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Débitmètres Temps Réel</span>
+      </div>
+      <div style="display:flex;justify-content:space-around;align-items:center">
+        <div class="gauge-container">
+          <svg width="140" height="85" viewBox="0 0 140 85">
+            <path d="M 15 75 A 55 55 0 0 1 125 75" fill="none" stroke="#E2E8F0" stroke-width="12" stroke-linecap="round"/>
+            <path id="gauge1Arc" d="M 15 75 A 55 55 0 0 1 15 75" fill="none" stroke="#2563EB" stroke-width="12" stroke-linecap="round"/>
+          </svg>
+          <div class="gauge-value" id="gaugeVal1" style="color:var(--blue)">0.0</div>
+          <div class="gauge-unit">L/min</div>
+          <div class="gauge-label">Buse 1</div>
+        </div>
+        <div class="gauge-container">
+          <svg width="140" height="85" viewBox="0 0 140 85">
+            <path d="M 15 75 A 55 55 0 0 1 125 75" fill="none" stroke="#E2E8F0" stroke-width="12" stroke-linecap="round"/>
+            <path id="gauge2Arc" d="M 15 75 A 55 55 0 0 1 15 75" fill="none" stroke="#7C3AED" stroke-width="12" stroke-linecap="round"/>
+          </svg>
+          <div class="gauge-value" id="gaugeVal2" style="color:var(--violet)">0.0</div>
+          <div class="gauge-unit">L/min</div>
+          <div class="gauge-label">Buse 2</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GPS Info -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Données GPS</span>
+        <span id="gpsStatus" class="badge badge-red" style="font-size:11px"><span class="badge-dot"></span> Inactif</span>
+      </div>
+      <div id="gpsInfo">
+        <div class="session-stat"><span style="color:var(--text-muted);font-size:13px">Latitude</span><span style="font-weight:600;font-size:13px;font-family:monospace" id="gpsLat">—</span></div>
+        <div class="session-stat"><span style="color:var(--text-muted);font-size:13px">Longitude</span><span style="font-weight:600;font-size:13px;font-family:monospace" id="gpsLon">—</span></div>
+        <div class="session-stat"><span style="color:var(--text-muted);font-size:13px">Vitesse</span><span style="font-weight:600;font-size:13px" id="gpsSpeed">0.0 km/h</span></div>
+        <div class="session-stat"><span style="color:var(--text-muted);font-size:13px">HDOP</span><span style="font-weight:600;font-size:13px" id="gpsHdop">—</span></div>
+        <div class="session-stat"><span style="color:var(--text-muted);font-size:13px">Satellites</span><span style="font-weight:600;font-size:13px" id="gpsSats">0</span></div>
+        <div class="session-stat"><span style="color:var(--text-muted);font-size:13px">Surface</span><span style="font-weight:600;font-size:13px" id="gpsSurface">— ha</span></div>
+      </div>
+    </div>
+
+    <!-- Session Panel -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Session de Traitement</span>
+      </div>
+      <div id="sessionPanel">
+        <div id="sessionInactive" style="text-align:center;padding:20px 0">
+          <div style="font-size:40px;margin-bottom:8px;opacity:.3">⏱</div>
+          <div style="color:var(--text-muted);font-size:13px;margin-bottom:16px">Aucune session active</div>
+          <button class="btn btn-primary" onclick="startSession()">Démarrer Session</button>
+        </div>
+        <div id="sessionActive" style="display:none">
+          <div class="session-active" style="text-align:center;margin-bottom:12px">
+            <div style="font-size:11px;color:var(--primary);font-weight:600;margin-bottom:4px">SESSION EN COURS</div>
+            <div class="session-timer pulse" id="sessionTimer">00:00:00</div>
+          </div>
+          <div class="session-stat"><span style="color:var(--text-muted);font-size:12px">Volume utilisé</span><span style="font-weight:700;font-size:13px;color:var(--cyan)" id="sessionVol">0.0 L</span></div>
+          <div class="session-stat"><span style="color:var(--text-muted);font-size:12px">Débit moyen</span><span style="font-weight:700;font-size:13px" id="sessionAvg">0.0 L/min</span></div>
+          <div class="session-stat"><span style="color:var(--text-muted);font-size:12px">L/ha</span><span style="font-weight:700;font-size:13px;color:var(--amber)" id="sessionLha">0.0</span></div>
+          <button class="btn" style="width:100%;margin-top:12px;justify-content:center;color:var(--red);border-color:var(--red)" onclick="stopSession()">■ Arrêter Session</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ DATABASE TABLE ═══════════════ -->
+  <div class="card mb-16">
+    <div class="card-header">
+      <span class="card-title">Base de Données — Lectures Capteurs</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span style="font-size:12px;color:var(--text-muted)" id="dbCount">0 lectures</span>
+        <button class="btn btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+        <button class="btn btn-sm" onclick="refreshTable()">↻ Rafraîchir</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'tabRecent')">Récentes</div>
+      <div class="tab" onclick="switchTab(this,'tabSessions')">Sessions</div>
+      <div class="tab" onclick="switchTab(this,'tabStats')">Statistiques</div>
+    </div>
+
+    <!-- Recent Readings Tab -->
+    <div class="tab-content active" id="tabRecent">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Horodatage</th>
+              <th>Débit 1</th>
+              <th>Débit 2</th>
+              <th>Vol 1</th>
+              <th>Vol 2</th>
+              <th>Latitude</th>
+              <th>Longitude</th>
+              <th>Vitesse</th>
+              <th>Sats</th>
+            </tr>
+          </thead>
+          <tbody id="readingsBody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <span style="font-size:12px;color:var(--text-muted)" id="tableInfo">—</span>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-sm" id="btnPrev" onclick="prevPage()">← Préc</button>
+          <button class="btn btn-sm" id="btnNext" onclick="nextPage()">Suiv →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sessions Tab -->
+    <div class="tab-content" id="tabSessions">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nom</th><th>Début</th><th>Fin</th><th>Volume</th><th>Surface</th><th>L/ha</th><th>Status</th></tr></thead>
+          <tbody id="sessionsBody"><tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:30px">Aucune session enregistrée</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Stats Tab -->
+    <div class="tab-content" id="tabStats">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:16px 0">
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Total Lectures</div>
+          <div style="font-size:24px;font-weight:800;color:var(--blue)" id="statReadings">0</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Volume Total</div>
+          <div style="font-size:24px;font-weight:800;color:var(--cyan)" id="statVolTotal">0 L</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Débit Moyen</div>
+          <div style="font-size:24px;font-weight:800;color:var(--violet)" id="statAvgFlow">0 L/min</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Débit Max</div>
+          <div style="font-size:24px;font-weight:800;color:var(--amber)" id="statMaxFlow">0 L/min</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer class="footer">
+  LeadFarm IoT Platform &copy; 2026 — Precision Agriculture &amp; Traçabilité Phytosanitaire<br>
+  <span style="font-size:11px">Device: <strong id="footerDevice">ESP32-001</strong> | <a href="/docs" target="_blank">API Docs</a></span>
+</footer>
+
+<!-- ═══════════════ CONFIG MODAL ═══════════════ -->
+<div id="configModal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeConfig()">
+  <div class="modal">
+    <h3>⚙ Configuration</h3>
+    <div class="form-group">
+      <label class="form-label">API Base URL</label>
+      <input class="form-input" id="cfgUrl" placeholder="http://localhost:8000/api">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Device ID</label>
+      <input class="form-input" id="cfgDevice" value="ESP32-001">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Intervalle Rafraîchissement (secondes)</label>
+      <input class="form-input" id="cfgInterval" type="number" value="5" min="1" max="60">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="saveConfig()">Sauvegarder</button>
+      <button class="btn" style="flex:1;justify-content:center" onclick="closeConfig()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  LEADFARM IoT DASHBOARD — Core Logic
+// ═══════════════════════════════════════════════════
+
+const STATE = {
+  config: { apiUrl: '', deviceId: 'ESP32-001', interval: 5 },
+  live: false,
+  data: [],
+  history: [],
+  latest: {},
+  prev: {},
+  session: null,
+  sessionStart: null,
+  sessionStartVol: 0,
+  page: 0,
+  pageSize: 15,
+  intervalId: null,
+  demoId: null,
+};
+
+// ─── Real Field Data for Demo (ESP32-001, 2026-03-01) ───
+const MOCK = [
+  {timestamp:"2026-03-01 00:44:25",flow1:0,flow2:20.93,vol1:0,vol2:7.207,lat:34.985751,lon:-0.532923,speed:0.52,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:44:35",flow1:0,flow2:20.67,vol1:0,vol2:11.049,lat:34.985711,lon:-0.532919,speed:0.89,hdop:1.5,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:44:45",flow1:0,flow2:21.47,vol1:0,vol2:14.918,lat:34.985721,lon:-0.532886,speed:2.13,hdop:1.5,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:44:55",flow1:0,flow2:22.67,vol1:0,vol2:18.758,lat:34.985754,lon:-0.532977,speed:1.13,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:45:05",flow1:0,flow2:21.47,vol1:0,vol2:22.604,lat:34.985803,lon:-0.532982,speed:4.11,hdop:1.4,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:45:15",flow1:54.53,flow2:20.27,vol1:5.238,vol2:26.331,lat:34.985849,lon:-0.533145,speed:3.96,hdop:1.6,sats:5,area_m2:0},
+  {timestamp:"2026-03-01 00:45:25",flow1:54.13,flow2:21.33,vol1:13.238,vol2:30.158,lat:34.985559,lon:-0.533279,speed:16.78,hdop:26,sats:4,area_m2:0},
+  {timestamp:"2026-03-01 00:45:35",flow1:0.67,flow2:20.8,vol1:17.413,vol2:33.913,lat:34.985663,lon:-0.533113,speed:0.02,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:45:45",flow1:0,flow2:21.33,vol1:17.433,vol2:37.622,lat:34.985696,lon:-0.533038,speed:0.94,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:45:55",flow1:0.8,flow2:22.13,vol1:17.522,vol2:41.424,lat:34.985696,lon:-0.533016,speed:0.85,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:46:05",flow1:1.07,flow2:21.07,vol1:17.833,vol2:45.153,lat:34.985699,lon:-0.532996,speed:0.48,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:46:15",flow1:1.07,flow2:20.4,vol1:18.031,vol2:48.878,lat:34.985689,lon:-0.532997,speed:0.43,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:46:25",flow1:1.07,flow2:19.07,vol1:18.296,vol2:52.551,lat:34.985714,lon:-0.532968,speed:1.76,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:46:35",flow1:20.13,flow2:20.53,vol1:18.964,vol2:56.287,lat:34.98573,lon:-0.532964,speed:0.85,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:46:45",flow1:39.6,flow2:20.93,vol1:21.222,vol2:59.938,lat:34.985735,lon:-0.533006,speed:2.39,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:46:55",flow1:51.07,flow2:20,vol1:28.96,vol2:63.373,lat:34.985735,lon:-0.533006,speed:2.39,hdop:4.7,sats:3,area_m2:0},
+  {timestamp:"2026-03-01 00:47:05",flow1:54.67,flow2:20.67,vol1:37.753,vol2:67.156,lat:34.985735,lon:-0.533006,speed:2.39,hdop:4.7,sats:3,area_m2:0},
+  {timestamp:"2026-03-01 00:47:15",flow1:54.93,flow2:21.2,vol1:46.86,vol2:70.916,lat:34.985722,lon:-0.532977,speed:3,hdop:1.5,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:47:25",flow1:54.67,flow2:21.07,vol1:55.976,vol2:74.762,lat:34.985732,lon:-0.533065,speed:4.56,hdop:1.5,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:47:35",flow1:54.4,flow2:20.27,vol1:65.069,vol2:78.487,lat:34.985784,lon:-0.532917,speed:5.2,hdop:1.7,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:47:45",flow1:27.33,flow2:20.93,vol1:73.7,vol2:82.227,lat:34.985822,lon:-0.532839,speed:3.13,hdop:3.4,sats:5,area_m2:0},
+  {timestamp:"2026-03-01 00:47:55",flow1:0,flow2:19.6,vol1:78.749,vol2:85.933,lat:34.985822,lon:-0.532758,speed:3.65,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:48:05",flow1:54.53,flow2:21.07,vol1:83.46,vol2:89.72,lat:34.985816,lon:-0.532675,speed:2,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:48:15",flow1:54.4,flow2:20.8,vol1:92.516,vol2:93.462,lat:34.985815,lon:-0.532543,speed:4.3,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:48:25",flow1:54.27,flow2:20.53,vol1:101.576,vol2:97.2,lat:34.985886,lon:-0.532522,speed:4.54,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:48:35",flow1:54.27,flow2:20.93,vol1:110.638,vol2:100.971,lat:34.985979,lon:-0.532505,speed:4.52,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:48:45",flow1:54.53,flow2:21.47,vol1:119.698,vol2:104.731,lat:34.986053,lon:-0.532509,speed:2.65,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:48:55",flow1:54.27,flow2:19.6,vol1:128.756,vol2:108.473,lat:34.986058,lon:-0.532504,speed:3.2,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:49:05",flow1:54.67,flow2:20.53,vol1:137.827,vol2:112.256,lat:34.985979,lon:-0.532521,speed:3.78,hdop:1.3,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:49:15",flow1:54.4,flow2:20.8,vol1:146.882,vol2:116.024,lat:34.985918,lon:-0.532489,speed:4,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:49:25",flow1:54.4,flow2:21.33,vol1:157.642,vol2:119.867,lat:34.985836,lon:-0.532475,speed:3.57,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:49:35",flow1:0,flow2:20.8,vol1:161.858,vol2:123.698,lat:34.985765,lon:-0.532519,speed:2.11,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:49:45",flow1:0,flow2:20.8,vol1:161.858,vol2:127.469,lat:34.985822,lon:-0.532571,speed:3.09,hdop:1.9,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:49:55",flow1:0,flow2:19.87,vol1:161.858,vol2:131.22,lat:34.985929,lon:-0.53257,speed:4.22,hdop:1.8,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:50:05",flow1:0,flow2:21.6,vol1:161.858,vol2:135.064,lat:34.985991,lon:-0.532573,speed:0.91,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:50:15",flow1:0,flow2:21.6,vol1:161.858,vol2:138.856,lat:34.986048,lon:-0.532565,speed:2.46,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:50:25",flow1:0,flow2:21.2,vol1:161.858,vol2:142.662,lat:34.986154,lon:-0.532558,speed:3.06,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:50:35",flow1:0,flow2:20.67,vol1:161.858,vol2:146.407,lat:34.986261,lon:-0.53256,speed:3.61,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:50:45",flow1:0,flow2:20.93,vol1:161.858,vol2:150.169,lat:34.98636,lon:-0.532536,speed:3.28,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:50:55",flow1:0,flow2:21.07,vol1:161.858,vol2:154.025,lat:34.986414,lon:-0.532553,speed:0.33,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:51:05",flow1:0,flow2:20.27,vol1:161.858,vol2:157.831,lat:34.986431,lon:-0.532559,speed:0.15,hdop:2.4,sats:5,area_m2:0},
+  {timestamp:"2026-03-01 00:51:15",flow1:0,flow2:22.67,vol1:161.858,vol2:161.718,lat:34.986419,lon:-0.532581,speed:1.41,hdop:1.7,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:51:25",flow1:0,flow2:20.67,vol1:161.858,vol2:165.556,lat:34.98637,lon:-0.532601,speed:3.78,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:51:35",flow1:0,flow2:20.53,vol1:161.858,vol2:169.316,lat:34.986275,lon:-0.532605,speed:4.94,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:51:45",flow1:0,flow2:21.07,vol1:161.858,vol2:173.133,lat:34.986165,lon:-0.532593,speed:5.26,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:51:55",flow1:0,flow2:20.93,vol1:161.858,vol2:176.911,lat:34.986049,lon:-0.532568,speed:5.28,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:52:05",flow1:0,flow2:20.93,vol1:161.858,vol2:180.716,lat:34.985946,lon:-0.532552,speed:4.94,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:52:15",flow1:0,flow2:20.53,vol1:161.858,vol2:184.489,lat:34.985812,lon:-0.532571,speed:5.61,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:52:25",flow1:0,flow2:20.93,vol1:161.858,vol2:188.302,lat:34.985771,lon:-0.532622,speed:1.17,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:52:35",flow1:0,flow2:20.93,vol1:161.858,vol2:192.085,lat:34.985835,lon:-0.532652,speed:3.48,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:52:45",flow1:0,flow2:20.27,vol1:161.858,vol2:195.882,lat:34.985923,lon:-0.532647,speed:2.61,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:52:55",flow1:0,flow2:20.27,vol1:161.858,vol2:199.645,lat:34.985943,lon:-0.532647,speed:0.43,hdop:1.8,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:53:05",flow1:0,flow2:21.07,vol1:161.858,vol2:203.456,lat:34.986003,lon:-0.532623,speed:2.37,hdop:1.5,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:53:15",flow1:0,flow2:20.53,vol1:161.858,vol2:207.2,lat:34.986116,lon:-0.532647,speed:3.17,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:53:25",flow1:5.73,flow2:20.4,vol1:162.18,vol2:210.896,lat:34.986179,lon:-0.532667,speed:1.15,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:53:35",flow1:104.8,flow2:22.27,vol1:175.2,vol2:214.798,lat:34.986226,lon:-0.532651,speed:1.7,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:53:45",flow1:104.8,flow2:21.87,vol1:192.642,vol2:218.896,lat:34.986314,lon:-0.532624,speed:1.94,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:53:55",flow1:54.67,flow2:20.67,vol1:208.356,vol2:222.865,lat:34.986452,lon:-0.532593,speed:4.15,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:54:05",flow1:53.73,flow2:20.53,vol1:217.427,vol2:226.669,lat:34.986567,lon:-0.532556,speed:3.57,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:54:15",flow1:49.33,flow2:19.87,vol1:223.936,vol2:230.42,lat:34.986641,lon:-0.532556,speed:0.22,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:54:25",flow1:54,flow2:20.27,vol1:232.122,vol2:234.167,lat:34.986691,lon:-0.53259,speed:2.33,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:54:35",flow1:54.27,flow2:21.2,vol1:241.18,vol2:237.98,lat:34.986757,lon:-0.532635,speed:2.61,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:54:45",flow1:27.07,flow2:21.47,vol1:249.787,vol2:241.86,lat:34.986793,lon:-0.532678,speed:1.65,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:54:55",flow1:0,flow2:21.2,vol1:249.787,vol2:245.682,lat:34.986781,lon:-0.532691,speed:2.02,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:55:05",flow1:0,flow2:21.07,vol1:249.787,vol2:249.511,lat:34.986732,lon:-0.532755,speed:4.61,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:55:15",flow1:0,flow2:20.53,vol1:249.787,vol2:253.327,lat:34.986651,lon:-0.532781,speed:2.26,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:55:25",flow1:0,flow2:21.07,vol1:249.787,vol2:257.089,lat:34.986488,lon:-0.532725,speed:5.41,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:55:35",flow1:0,flow2:20.67,vol1:249.787,vol2:260.865,lat:34.986337,lon:-0.532725,speed:4.2,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:55:45",flow1:0,flow2:21.2,vol1:249.787,vol2:264.7,lat:34.986186,lon:-0.532711,speed:4.19,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:55:55",flow1:0,flow2:20.67,vol1:249.787,vol2:268.482,lat:34.986035,lon:-0.532704,speed:4.96,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:56:05",flow1:0,flow2:21.6,vol1:249.787,vol2:272.416,lat:34.985969,lon:-0.532817,speed:4.89,hdop:1.6,sats:6,area_m2:0},
+  {timestamp:"2026-03-01 00:56:15",flow1:0,flow2:21.73,vol1:249.787,vol2:276.282,lat:34.985878,lon:-0.532853,speed:3.67,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:56:25",flow1:0,flow2:21.87,vol1:249.787,vol2:280.198,lat:34.985828,lon:-0.532796,speed:1.06,hdop:1.4,sats:7,area_m2:0},
+  {timestamp:"2026-03-01 00:56:35",flow1:0,flow2:20.8,vol1:249.787,vol2:283.998,lat:34.985804,lon:-0.532858,speed:3.94,hdop:1.6,sats:6,area_m2:0},
+];
+
+
+// ─── Satellite Map Setup ───
+let map, marker, pathLine, pathGlow, spraySwath, heatLayer, fieldPolygon, startMarker;
+let baseLayers = {};
+let pathData = [];
+let coveragePoints = [];
+let arrowMarkers = [];
+
+function initMap() {
+  const startPos = [34.986, -0.533];
+
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Esri, Maxar, Earthstar Geographics', maxZoom: 19
+  });
+  const hybridImg = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+  const hybridLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: 0.7 });
+  const hybridNames = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: 0.8 });
+
+  baseLayers = {
+    satellite: satellite,
+    hybrid: L.layerGroup([hybridImg, hybridLabels, hybridNames]),
+    osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }),
+    topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenTopoMap', maxZoom: 17 })
+  };
+
+  map = L.map('map', { zoomControl: false, layers: [satellite], preferCanvas: true }).setView(startPos, 17);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  L.control.scale({ position: 'bottomleft', metric: true, imperial: false }).addTo(map);
+
+  // Tractor marker with icon
+  const tractorIcon = L.divIcon({
+    className: 'tractor-marker',
+    html: `<div class="tractor-wrap">
+      <div class="tractor-ring"></div>
+      <div class="tractor-halo"></div>
+      <div class="tractor-body">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+          <circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="2"/>
+          <path d="M5 17H3V9l4-4h4l3 4h6v8h-2"/>
+        </svg>
+      </div>
+    </div>`,
+    iconSize: [52, 52],
+    iconAnchor: [26, 26]
+  });
+  marker = L.marker(startPos, { icon: tractorIcon, zIndexOffset: 1000 }).addTo(map);
+
+  // Spray swath band (wide translucent band showing spray width)
+  spraySwath = L.layerGroup().addTo(map);
+
+  // Glow layer (under the main path)
+  pathGlow = L.layerGroup().addTo(map);
+
+  // Color-coded path segments (on top)
+  pathLine = L.layerGroup().addTo(map);
+
+  // Heatmap
+  heatLayer = L.heatLayer([], {
+    radius: 20, blur: 15, maxZoom: 19, minOpacity: 0.25,
+    gradient: { 0.1: '#3B82F6', 0.3: '#06B6D4', 0.5: '#22C55E', 0.7: '#F59E0B', 1.0: '#EF4444' }
+  }).addTo(map);
+
+  // Field boundary polygon
+  fieldPolygon = L.polygon([], {
+    color: '#F59E0B', weight: 2, fillColor: '#F59E0B', fillOpacity: 0.05,
+    dashArray: '10,6'
+  }).addTo(map);
+
+  // Flow legend
+  const legend = L.control({ position: 'topright' });
+  legend.onAdd = function() {
+    const div = L.DomUtil.create('div', 'flow-legend');
+    div.innerHTML = '<div class="flow-legend-title">DEBIT PULVERISATION</div>' +
+      '<div class="flow-legend-bar"></div>' +
+      '<div class="flow-legend-labels"><span>0</span><span>15</span><span>40</span><span>60+</span></div>' +
+      '<div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.1);padding-top:6px">' +
+      '<div style="display:flex;align-items:center;gap:4px;margin-bottom:3px"><span style="width:12px;height:3px;background:#22C55E;border-radius:2px;display:inline-block"></span> Optimal</div>' +
+      '<div style="display:flex;align-items:center;gap:4px;margin-bottom:3px"><span style="width:12px;height:3px;background:#F59E0B;border-radius:2px;display:inline-block"></span> Attention</div>' +
+      '<div style="display:flex;align-items:center;gap:4px;margin-bottom:3px"><span style="width:12px;height:3px;background:#EF4444;border-radius:2px;display:inline-block"></span> Critique</div>' +
+      '<div style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:3px;background:#94A3B8;border-radius:2px;display:inline-block"></span> Arrêt</div>' +
+      '</div>';
+    return div;
+  };
+  legend.addTo(map);
+
+  // Layer toggle buttons
+  document.querySelectorAll('.map-layer-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchBaseLayer(btn.dataset.layer));
+  });
+
+  document.getElementById('toggleHeat').addEventListener('change', e => {
+    e.target.checked ? map.addLayer(heatLayer) : map.removeLayer(heatLayer);
+  });
+  document.getElementById('togglePath').addEventListener('change', e => {
+    if (e.target.checked) { map.addLayer(pathGlow); map.addLayer(pathLine); map.addLayer(spraySwath); }
+    else { map.removeLayer(pathGlow); map.removeLayer(pathLine); map.removeLayer(spraySwath); }
+  });
+  document.getElementById('toggleField').addEventListener('change', e => {
+    e.target.checked ? map.addLayer(fieldPolygon) : map.removeLayer(fieldPolygon);
+  });
+}
+
+function switchBaseLayer(name) {
+  Object.values(baseLayers).forEach(l => map.removeLayer(l));
+  if (baseLayers[name]) baseLayers[name].addTo(map);
+  document.querySelectorAll('.map-layer-btn').forEach(b => b.classList.toggle('active', b.dataset.layer === name));
+}
+
+// ─── Flow Rate → Color ───
+function flowToColor(flow) {
+  if (flow < 0.1) return '#94A3B8';
+  if (flow < 5)   return '#EF4444';
+  if (flow < 15)  return '#F59E0B';
+  if (flow <= 60) return '#22C55E';
+  if (flow <= 80) return '#F59E0B';
+  return '#EF4444';
+}
+
+// ─── Convex Hull (Graham scan) ───
+function cross(o, a, b) {
+  return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+}
+
+function computeConvexHull(points) {
+  if (points.length < 3) return points;
+  const unique = [...new Map(points.map(p => [p[0].toFixed(6)+','+p[1].toFixed(6), p])).values()];
+  if (unique.length < 3) return unique;
+  let lowest = 0;
+  for (let i = 1; i < unique.length; i++) {
+    if (unique[i][0] < unique[lowest][0] || (unique[i][0] === unique[lowest][0] && unique[i][1] < unique[lowest][1])) lowest = i;
+  }
+  [unique[0], unique[lowest]] = [unique[lowest], unique[0]];
+  const pivot = unique[0];
+  unique.sort((a, b) => Math.atan2(a[1]-pivot[1],a[0]-pivot[0]) - Math.atan2(b[1]-pivot[1],b[0]-pivot[0]));
+  const hull = [unique[0], unique[1]];
+  for (let i = 2; i < unique.length; i++) {
+    while (hull.length > 1 && cross(hull[hull.length-2], hull[hull.length-1], unique[i]) <= 0) hull.pop();
+    hull.push(unique[i]);
+  }
+  return hull;
+}
+
+function estimateCoverage(points) {
+  if (points.length < 2) return 0;
+  const gridSize = 0.00003;
+  const cells = new Set();
+  points.forEach(([lat, lon]) => cells.add(Math.round(lat/gridSize)+','+Math.round(lon/gridSize)));
+  return cells.size * 9 / 10000;
+}
+
+// ─── Direction Arrow Icon ───
+function createArrowIcon(angle, color) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="transform:rotate(${angle}deg);width:10px;height:10px;display:flex;align-items:center;justify-content:center">
+      <svg width="8" height="8" viewBox="0 0 8 8"><polygon points="4,0 8,8 4,6 0,8" fill="${color}" opacity="0.7"/></svg>
+    </div>`,
+    iconSize: [10, 10],
+    iconAnchor: [5, 5]
+  });
+}
+
+function getBearing(lat1, lon1, lat2, lon2) {
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
+  const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+            Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+
+// ─── Update Map ───
+let segmentCount = 0;
+
+function updateMap(lat, lon, flowTotal, speed) {
+  if (!lat || !lon || lat === 0) return;
+  const ll = [lat, lon];
+
+  marker.setLatLng(ll);
+  if (!map.getBounds().pad(-0.3).contains(ll)) {
+    map.panTo(ll, { animate: true, duration: 0.5 });
+  }
+
+  // Start marker on first point
+  if (pathData.length === 0) {
+    const startIcon = L.divIcon({
+      className: '',
+      html: '<div class="start-marker"><div class="start-pin"></div></div>',
+      iconSize: [20, 20], iconAnchor: [10, 10]
+    });
+    if (startMarker) map.removeLayer(startMarker);
+    startMarker = L.marker(ll, { icon: startIcon, zIndexOffset: 500 }).addTo(map);
+  }
+
+  pathData.push({ lat, lon, flow: flowTotal || 0, speed: speed || 0 });
+  if (pathData.length > 600) pathData = pathData.slice(-600);
+
+  if (pathData.length >= 2) {
+    const prev = pathData[pathData.length - 2];
+    const curr = pathData[pathData.length - 1];
+    const coords = [[prev.lat, prev.lon], [curr.lat, curr.lon]];
+    const color = flowToColor(curr.flow);
+    segmentCount++;
+
+    // Layer 1: Spray swath band (wide translucent)
+    if (curr.flow > 0.1) {
+      const swathSeg = L.polyline(coords, {
+        color: color, weight: 18, opacity: 0.12, lineCap: 'round', lineJoin: 'round'
+      });
+      spraySwath.addLayer(swathSeg);
+    }
+
+    // Layer 2: Glow (medium width, blurred effect)
+    const glowSeg = L.polyline(coords, {
+      color: color, weight: 10, opacity: 0.2, lineCap: 'round', lineJoin: 'round'
+    });
+    pathGlow.addLayer(glowSeg);
+
+    // Layer 3: Main path line (sharp, on top)
+    const mainSeg = L.polyline(coords, {
+      color: color, weight: 4, opacity: 0.9, lineCap: 'round', lineJoin: 'round'
+    });
+    pathLine.addLayer(mainSeg);
+
+    // Direction arrow every 5 segments
+    if (segmentCount % 5 === 0) {
+      const angle = getBearing(prev.lat, prev.lon, curr.lat, curr.lon);
+      const midLat = (prev.lat + curr.lat) / 2;
+      const midLon = (prev.lon + curr.lon) / 2;
+      const arrow = L.marker([midLat, midLon], {
+        icon: createArrowIcon(angle, color), interactive: false
+      });
+      pathLine.addLayer(arrow);
+      arrowMarkers.push(arrow);
+    }
+
+    // Fade older segments
+    const allGlow = pathGlow.getLayers();
+    const allMain = pathLine.getLayers();
+    const allSwath = spraySwath.getLayers();
+    if (allGlow.length > 400) pathGlow.removeLayer(allGlow[0]);
+    if (allMain.length > 500) pathLine.removeLayer(allMain[0]);
+    if (allSwath.length > 400) spraySwath.removeLayer(allSwath[0]);
+  }
+
+  // Heatmap point
+  if (flowTotal > 0.1) {
+    coveragePoints.push([lat, lon, Math.min(flowTotal / 60, 1)]);
+    if (coveragePoints.length > 1500) coveragePoints = coveragePoints.slice(-1500);
+    heatLayer.setLatLngs(coveragePoints);
+  }
+
+  // Field boundary
+  if (pathData.length > 4) {
+    const hull = computeConvexHull(pathData.map(p => [p.lat, p.lon]));
+    if (hull.length > 2) fieldPolygon.setLatLngs(hull);
+  }
+
+  // Floating overlay stats
+  document.getElementById('mapCoords2').textContent = lat.toFixed(5) + ', ' + lon.toFixed(5);
+  document.getElementById('mapSpeed').textContent = (speed || 0).toFixed(1) + ' km/h';
+  document.getElementById('mapFlow').textContent = (flowTotal || 0).toFixed(1) + ' L/min';
+
+  const covHa = estimateCoverage(coveragePoints);
+  const fieldHa = (STATE.latest.area_m2 || 0) / 10000;
+  document.getElementById('mapCoverage').textContent = fieldHa > 0
+    ? Math.min(100, (covHa / fieldHa * 100)).toFixed(0) + '% couvert'
+    : covHa > 0 ? covHa.toFixed(2) + ' ha' : '— couvert';
+
+  const volTotal = (STATE.latest.vol1||0) + (STATE.latest.vol2||0);
+  const lha = fieldHa > 0 ? (volTotal / fieldHa).toFixed(1) : covHa > 0.001 ? (volTotal / covHa).toFixed(1) : '0';
+  document.getElementById('mapLha').textContent = lha + ' L/ha';
+}
+
+// ─── Gauge Update ───
+function updateGauge(id, value, max) {
+  const pct = Math.min(value / max, 1);
+  const r = 55, cx = 70, cy = 75;
+  const startAngle = Math.PI;
+  const endAngle = startAngle + pct * Math.PI;
+  const x1 = cx + r * Math.cos(startAngle);
+  const y1 = cy + r * Math.sin(startAngle);
+  const x2 = cx + r * Math.cos(endAngle);
+  const y2 = cy + r * Math.sin(endAngle);
+  const largeArc = pct > 0.5 ? 1 : 0;
+  const el = document.getElementById(id);
+  if (pct > 0.001) {
+    el.setAttribute('d', `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}`);
+  } else {
+    el.setAttribute('d', `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x1} ${y1}`);
+  }
+}
+
+// ─── UI Update ───
+function updateUI(d) {
+  if (!d) return;
+  STATE.prev = STATE.latest;
+  STATE.latest = d;
+
+  const p = STATE.prev;
+  const volTotal = (d.vol1 || 0) + (d.vol2 || 0);
+  const areaHa = (d.area_m2 || 0) / 10000;
+  const lha = areaHa > 0.001 ? volTotal / areaHa : 0;
+  const gpsFix = d.lat && d.lat !== 0;
+  const flowing = (d.flow1 || 0) > 0.05 || (d.flow2 || 0) > 0.05;
+
+  // KPIs
+  document.getElementById('kpiFlow1').textContent = (d.flow1 || 0).toFixed(2);
+  document.getElementById('kpiFlow2').textContent = (d.flow2 || 0).toFixed(2);
+  document.getElementById('kpiVolTotal').textContent = volTotal.toFixed(1);
+  document.getElementById('kpiLha').textContent = lha.toFixed(1);
+  document.getElementById('kpiSats').textContent = d.sats || 0;
+
+  // Bars
+  document.getElementById('barFlow1').style.width = Math.min((d.flow1||0)/5*100, 100) + '%';
+  document.getElementById('barFlow2').style.width = Math.min((d.flow2||0)/5*100, 100) + '%';
+  document.getElementById('barVol').style.width = Math.min(volTotal/200*100, 100) + '%';
+  document.getElementById('barLha').style.width = Math.min(lha/500*100, 100) + '%';
+  document.getElementById('barSats').style.width = Math.min((d.sats||0)/12*100, 100) + '%';
+
+  // Deltas
+  if (p.flow1 !== undefined) {
+    const df1 = (d.flow1||0) - (p.flow1||0);
+    const el1 = document.getElementById('deltaFlow1');
+    if (Math.abs(df1) > 0.01) {
+      el1.textContent = (df1 > 0 ? '▲ ' : '▼ ') + Math.abs(df1).toFixed(2);
+      el1.className = 'kpi-delta ' + (df1 > 0 ? 'up' : 'down');
+    }
+    const df2 = (d.flow2||0) - (p.flow2||0);
+    const el2 = document.getElementById('deltaFlow2');
+    if (Math.abs(df2) > 0.01) {
+      el2.textContent = (df2 > 0 ? '▲ ' : '▼ ') + Math.abs(df2).toFixed(2);
+      el2.className = 'kpi-delta ' + (df2 > 0 ? 'up' : 'down');
+    }
+  }
+
+  document.getElementById('deltaSurface').textContent = areaHa > 0.001 ? areaHa.toFixed(2) + ' ha' : '— ha';
+  document.getElementById('deltaSpeed').textContent = (d.speed || 0).toFixed(1) + ' km/h';
+
+  // Gauges
+  updateGauge('gauge1Arc', d.flow1 || 0, 5);
+  updateGauge('gauge2Arc', d.flow2 || 0, 5);
+  document.getElementById('gaugeVal1').textContent = (d.flow1 || 0).toFixed(1);
+  document.getElementById('gaugeVal2').textContent = (d.flow2 || 0).toFixed(1);
+
+  // GPS info
+  document.getElementById('gpsLat').textContent = gpsFix ? d.lat.toFixed(6) : '—';
+  document.getElementById('gpsLon').textContent = gpsFix ? d.lon.toFixed(6) : '—';
+  document.getElementById('gpsSpeed').textContent = (d.speed || 0).toFixed(1) + ' km/h';
+  document.getElementById('gpsHdop').textContent = d.hdop ? d.hdop.toFixed(1) : '—';
+  document.getElementById('gpsSats').textContent = d.sats || 0;
+  document.getElementById('gpsSurface').textContent = areaHa > 0.001 ? areaHa.toFixed(2) + ' ha' : '— ha';
+
+  // GPS status badge
+  const gpsEl = document.getElementById('gpsStatus');
+  gpsEl.className = 'badge ' + (gpsFix ? 'badge-green' : 'badge-red');
+  gpsEl.innerHTML = '<span class="badge-dot"></span> ' + (gpsFix ? 'Actif' : 'Inactif');
+
+  // Header badges
+  const badgeGps = document.getElementById('badgeGps');
+  badgeGps.className = 'badge ' + (gpsFix ? 'badge-green' : 'badge-red');
+  badgeGps.innerHTML = '<span class="badge-dot"></span> ' + (gpsFix ? 'GPS Fix' : 'GPS Inactif');
+
+  const badgeFlow = document.getElementById('badgeFlow');
+  badgeFlow.className = 'badge ' + (flowing ? 'badge-green' : 'badge-red');
+  badgeFlow.innerHTML = '<span class="badge-dot"></span> ' + (flowing ? 'En cours' : 'Arrêté');
+
+  // Map (skip if live mode — fetchLive handles trajectory directly)
+  if (!STATE.live) {
+    updateMap(d.lat, d.lon, (d.flow1||0) + (d.flow2||0), d.speed||0);
+  }
+
+  // Session
+  if (STATE.session) {
+    const volUsed = volTotal - STATE.sessionStartVol;
+    document.getElementById('sessionVol').textContent = volUsed.toFixed(1) + ' L';
+    const elapsed = (Date.now() - STATE.sessionStart) / 60000;
+    document.getElementById('sessionAvg').textContent = elapsed > 0 ? (volUsed / elapsed).toFixed(1) + ' L/min' : '—';
+    document.getElementById('sessionLha').textContent = areaHa > 0.001 ? (volUsed / areaHa).toFixed(1) : '—';
+  }
+}
+
+// ─── Table ───
+function renderTable(readings) {
+  const body = document.getElementById('readingsBody');
+  const start = STATE.page * STATE.pageSize;
+  const slice = readings.slice().reverse().slice(start, start + STATE.pageSize);
+
+  if (!slice.length) {
+    body.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:30px">Aucune donnée disponible</td></tr>';
+    return;
+  }
+
+  body.innerHTML = slice.map((r, i) => `
+    <tr style="${i === 0 && STATE.page === 0 ? 'background:#F0FDF4' : ''}">
+      <td class="td-mono">${r.timestamp || '—'}</td>
+      <td style="color:var(--blue);font-weight:600">${(r.flow1||0).toFixed(2)}</td>
+      <td style="color:var(--violet);font-weight:600">${(r.flow2||0).toFixed(2)}</td>
+      <td>${(r.vol1||0).toFixed(2)} L</td>
+      <td>${(r.vol2||0).toFixed(2)} L</td>
+      <td class="td-mono" style="color:var(--text-muted)">${r.lat ? r.lat.toFixed(5) : '—'}</td>
+      <td class="td-mono" style="color:var(--text-muted)">${r.lon ? r.lon.toFixed(5) : '—'}</td>
+      <td>${(r.speed||0).toFixed(1)} km/h</td>
+      <td>${r.sats || 0}</td>
+    </tr>
+  `).join('');
+
+  const total = readings.length;
+  document.getElementById('tableInfo').textContent = `${start + 1}–${Math.min(start + STATE.pageSize, total)} sur ${total}`;
+  document.getElementById('dbCount').textContent = total + ' lectures';
+  document.getElementById('btnPrev').disabled = STATE.page === 0;
+  document.getElementById('btnNext').disabled = start + STATE.pageSize >= total;
+}
+
+function prevPage() { if (STATE.page > 0) { STATE.page--; renderTable(STATE.data); } }
+function nextPage() { STATE.page++; renderTable(STATE.data); }
+
+// ─── Tabs ───
+function switchTab(el, tabId) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+  if (tabId === 'tabSessions') loadSessions();
+  if (tabId === 'tabStats') loadStats();
+}
+
+// ─── Demo Mode ───
+function startDemo() {
+  STATE.data = [];
+  STATE.history = [];
+  let demoIdx = 0;
+
+  // Replay real field data point by point
+  function playNext() {
+    if (demoIdx >= MOCK.length) {
+      demoIdx = 0;
+      resetMapLayers();
+    }
+
+    const entry = MOCK[demoIdx];
+    demoIdx++;
+
+    STATE.data.push(entry);
+    STATE.history.push({ t: entry.timestamp.slice(11,16), flow1: entry.flow1, flow2: entry.flow2, timestamp: entry.timestamp });
+    updateUI(entry);
+    if (STATE.page === 0) renderTable(STATE.data);
+  }
+
+  // Show first point immediately
+  playNext();
+  renderTable(STATE.data);
+
+  // Play next point every 1.5s for smooth animation
+  STATE.demoId = setInterval(playNext, 1500);
+}
+
+function stopDemo() {
+  if (STATE.demoId) { clearInterval(STATE.demoId); STATE.demoId = null; }
+}
+
+// ─── Live Mode (API) ───
+let liveLastTimestamp = null;
+let liveTrajectoryBuilt = false;
+
+function resetMapLayers() {
+  pathData = [];
+  coveragePoints = [];
+  segmentCount = 0;
+  arrowMarkers = [];
+  if (pathGlow) pathGlow.clearLayers();
+  if (pathLine) pathLine.clearLayers();
+  if (spraySwath) spraySwath.clearLayers();
+  if (heatLayer) heatLayer.setLatLngs([]);
+  if (fieldPolygon) fieldPolygon.setLatLngs([]);
+  if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+}
+
+async function fetchLive() {
+  const base = STATE.config.apiUrl;
+  const dev = STATE.config.deviceId;
+  if (!base) return;
+
+  try {
+    const res = await fetch(`${base}/dashboard?device_id=${encodeURIComponent(dev)}`);
+    if (!res.ok) throw new Error('API error');
+    const json = await res.json();
+
+    if (json.history && json.history.length) {
+      STATE.data = json.history;
+      STATE.history = json.history;
+
+      if (!liveTrajectoryBuilt) {
+        // First fetch: build full trajectory from history
+        resetMapLayers();
+        json.history.forEach(pt => {
+          if (pt.lat && pt.lon && pt.lat !== 0) {
+            updateMap(pt.lat, pt.lon, (pt.flow1||0) + (pt.flow2||0), pt.speed||0);
+          }
+        });
+        liveLastTimestamp = json.history[json.history.length - 1].timestamp;
+        liveTrajectoryBuilt = true;
+        // Fit map to trajectory bounds
+        if (pathData.length > 1) {
+          const bounds = L.latLngBounds(pathData.map(p => [p.lat, p.lon]));
+          map.fitBounds(bounds.pad(0.2));
+        }
+      } else {
+        // Subsequent fetches: only draw NEW points since last timestamp
+        const newPoints = json.history.filter(pt => pt.timestamp > liveLastTimestamp);
+        newPoints.forEach(pt => {
+          if (pt.lat && pt.lon && pt.lat !== 0) {
+            updateMap(pt.lat, pt.lon, (pt.flow1||0) + (pt.flow2||0), pt.speed||0);
+          }
+        });
+        if (newPoints.length) {
+          liveLastTimestamp = newPoints[newPoints.length - 1].timestamp;
+        }
+      }
+
+      if (STATE.page === 0) renderTable(json.history);
+    }
+
+    // Update UI with latest reading + keep tractor marker on latest position
+    if (json.latest) {
+      if (json.latest.lat && json.latest.lon && json.latest.lat !== 0 && marker) {
+        marker.setLatLng([json.latest.lat, json.latest.lon]);
+      }
+      updateUI(json.latest);
+    }
+
+    document.getElementById('badgeApi').className = 'badge badge-green';
+    document.getElementById('badgeApi').innerHTML = '<span class="badge-dot"></span> Connecté';
+  } catch (e) {
+    document.getElementById('badgeApi').className = 'badge badge-red';
+    document.getElementById('badgeApi').innerHTML = '<span class="badge-dot"></span> API Erreur';
+  }
+}
+
+function toggleLive() {
+  STATE.live = !STATE.live;
+  const btn = document.getElementById('btnLive');
+
+  if (STATE.live) {
+    stopDemo();
+    resetMapLayers();
+    liveLastTimestamp = null;
+    liveTrajectoryBuilt = false;
+    btn.textContent = '● LIVE';
+    btn.style.background = '#16A34A';
+    btn.style.color = '#fff';
+    btn.style.borderColor = '#16A34A';
+
+    if (!STATE.config.apiUrl) {
+      STATE.config.apiUrl = window.location.origin + '/api';
+    }
+
+    fetchLive();
+    STATE.intervalId = setInterval(fetchLive, STATE.config.interval * 1000);
+  } else {
+    if (STATE.intervalId) { clearInterval(STATE.intervalId); STATE.intervalId = null; }
+    btn.textContent = '▶ Go Live';
+    btn.style.background = '';
+    btn.style.color = '';
+    btn.style.borderColor = '';
+    document.getElementById('badgeApi').className = 'badge badge-blue';
+    document.getElementById('badgeApi').innerHTML = '<span class="badge-dot"></span> Mode Démo';
+    startDemo();
+  }
+}
+
+// ─── Sessions ───
+function startSession() {
+  const volTotal = (STATE.latest.vol1 || 0) + (STATE.latest.vol2 || 0);
+  STATE.session = { id: Date.now() };
+  STATE.sessionStart = Date.now();
+  STATE.sessionStartVol = volTotal;
+
+  document.getElementById('sessionInactive').style.display = 'none';
+  document.getElementById('sessionActive').style.display = 'block';
+
+  updateSessionTimer();
+
+  if (STATE.live && STATE.config.apiUrl) {
+    fetch(`${STATE.config.apiUrl}/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: STATE.config.deviceId, area_ha: (STATE.latest.area_m2||0)/10000 })
+    }).then(r => r.json()).then(j => { if (j.session_id) STATE.session.apiId = j.session_id; }).catch(() => {});
+  }
+}
+
+function stopSession() {
+  if (STATE.session && STATE.session.apiId && STATE.live) {
+    fetch(`${STATE.config.apiUrl}/sessions/${STATE.session.apiId}/stop`, { method: 'PUT' }).catch(() => {});
+  }
+  STATE.session = null;
+  STATE.sessionStart = null;
+  document.getElementById('sessionInactive').style.display = '';
+  document.getElementById('sessionActive').style.display = 'none';
+}
+
+function updateSessionTimer() {
+  if (!STATE.sessionStart) return;
+  const elapsed = Math.floor((Date.now() - STATE.sessionStart) / 1000);
+  const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+  const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+  const s = String(elapsed % 60).padStart(2, '0');
+  document.getElementById('sessionTimer').textContent = `${h}:${m}:${s}`;
+  requestAnimationFrame(() => setTimeout(updateSessionTimer, 1000));
+}
+
+// ─── Load Sessions from API ───
+async function loadSessions() {
+  if (!STATE.live || !STATE.config.apiUrl) return;
+  try {
+    const res = await fetch(`${STATE.config.apiUrl}/sessions?device_id=${encodeURIComponent(STATE.config.deviceId)}`);
+    const sessions = await res.json();
+    const body = document.getElementById('sessionsBody');
+    if (!sessions.length) {
+      body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:30px">Aucune session</td></tr>';
+      return;
+    }
+    body.innerHTML = sessions.map(s => {
+      const vol = ((s.end_vol1||0) - (s.start_vol1||0)) + ((s.end_vol2||0) - (s.start_vol2||0));
+      const lha = s.area_ha > 0.001 ? (vol / s.area_ha).toFixed(1) : '—';
+      return `<tr>
+        <td style="font-weight:600">${s.name || '—'}</td>
+        <td class="td-mono">${s.start_time || '—'}</td>
+        <td class="td-mono">${s.end_time || '—'}</td>
+        <td style="font-weight:600;color:var(--cyan)">${vol > 0 ? vol.toFixed(1) + ' L' : '—'}</td>
+        <td>${s.area_ha ? s.area_ha.toFixed(2) + ' ha' : '—'}</td>
+        <td style="color:var(--amber);font-weight:600">${lha}</td>
+        <td><span class="badge ${s.status==='active'?'badge-green':'badge-blue'}" style="font-size:11px">${s.status}</span></td>
+      </tr>`;
+    }).join('');
+  } catch (e) {}
+}
+
+// ─── Load Stats from API ───
+async function loadStats() {
+  if (!STATE.live || !STATE.config.apiUrl) {
+    const d = STATE.data;
+    document.getElementById('statReadings').textContent = d.length;
+    const maxV1 = Math.max(...d.map(r => r.vol1||0));
+    const maxV2 = Math.max(...d.map(r => r.vol2||0));
+    document.getElementById('statVolTotal').textContent = (maxV1 + maxV2).toFixed(1) + ' L';
+    const avgF = d.reduce((s, r) => s + (r.flow1||0) + (r.flow2||0), 0) / (d.length * 2 || 1);
+    document.getElementById('statAvgFlow').textContent = avgF.toFixed(2) + ' L/min';
+    const maxF = Math.max(...d.map(r => Math.max(r.flow1||0, r.flow2||0)));
+    document.getElementById('statMaxFlow').textContent = maxF.toFixed(2) + ' L/min';
+    return;
+  }
+  try {
+    const res = await fetch(`${STATE.config.apiUrl}/stats?device_id=${encodeURIComponent(STATE.config.deviceId)}`);
+    const s = await res.json();
+    document.getElementById('statReadings').textContent = s.total_readings || 0;
+    document.getElementById('statVolTotal').textContent = ((s.total_vol1||0) + (s.total_vol2||0)).toFixed(1) + ' L';
+    document.getElementById('statAvgFlow').textContent = ((s.avg_flow1||0) + (s.avg_flow2||0)).toFixed(2) + ' L/min';
+    document.getElementById('statMaxFlow').textContent = Math.max(s.max_flow1||0, s.max_flow2||0).toFixed(2) + ' L/min';
+  } catch (e) {}
+}
+
+// ─── Config ───
+function openConfig() { document.getElementById('configModal').style.display = 'flex'; document.getElementById('cfgUrl').value = STATE.config.apiUrl; document.getElementById('cfgDevice').value = STATE.config.deviceId; document.getElementById('cfgInterval').value = STATE.config.interval; }
+function closeConfig() { document.getElementById('configModal').style.display = 'none'; }
+function saveConfig() {
+  STATE.config.apiUrl = document.getElementById('cfgUrl').value.replace(/\/+$/, '');
+  STATE.config.deviceId = document.getElementById('cfgDevice').value || 'ESP32-001';
+  STATE.config.interval = parseInt(document.getElementById('cfgInterval').value) || 5;
+  document.getElementById('footerDevice').textContent = STATE.config.deviceId;
+  closeConfig();
+  if (STATE.live) { if (STATE.intervalId) clearInterval(STATE.intervalId); fetchLive(); STATE.intervalId = setInterval(fetchLive, STATE.config.interval * 1000); }
+}
+
+// ─── Export ───
+function exportCSV() {
+  if (STATE.live && STATE.config.apiUrl) {
+    window.open(`${STATE.config.apiUrl}/readings/export?device_id=${encodeURIComponent(STATE.config.deviceId)}`, '_blank');
+    return;
+  }
+  const rows = [['timestamp','flow1','flow2','vol1','vol2','lat','lon','speed','hdop','sats','area_m2']];
+  STATE.data.forEach(r => rows.push([r.timestamp, r.flow1, r.flow2, r.vol1, r.vol2, r.lat, r.lon, r.speed, r.hdop, r.sats, r.area_m2]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `leadfarm_${STATE.config.deviceId}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function refreshTable() { if (STATE.live) fetchLive(); renderTable(STATE.data); }
+
+// ─── Init ───
+document.addEventListener('DOMContentLoaded', () => {
+
+  initMap();
+  startDemo();
+});
+</script>
+</body>
+</html>
